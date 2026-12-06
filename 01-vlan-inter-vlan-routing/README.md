@@ -4,8 +4,13 @@ Multi-VLAN network built in Cisco Packet Tracer for two departments, Sales and I
 Both VLANs span two switches, and a router performs inter-VLAN routing
 (router-on-a-stick with 802.1Q subinterfaces).
 
+<<<<<<< HEAD
 ![Topology](01-vlan-inter-vlan-routing/screenshots/topology.png)
 ![Topology](01-vlan-inter-vlan-routing/screenshots/topology1.png)
+=======
+![Topology](01-vlan-inter-vlan-routing\screenshots\topology.png)
+![Topology](01-vlan-inter-vlan-routing\screenshots\topology1.png)
+>>>>>>> 080347d6e9bcde0458a0ccf1c7d33bb1a257cec2
 
 ## Objectives
 - Create VLANs on two switches and assign access ports
