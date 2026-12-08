@@ -27,18 +27,18 @@ A Cisco Packet Tracer design for a small office call center, with data and voice
 
 ## Design
 
-R1 is the hub: it connects to R2, R3 and R4 over point-to-point WAN links, serves two local LANs and acts as the VoIP gateway/CME server.
+R1 is the hub: it connects to R2, R3 and R4 over point-to-point WAN links, serves two local LANs and acts as the VoIP gateway/CME server. Four IP phones are on SW1. The fifth is on R2's LAN (SW3), with a PC connected through it, and registers with CME across the WAN.
 
 ### LAN addressing
 
 | Network | Router | Switch | Endpoints |
 |---|---|---|---|
 | 192.168.10.0/24 (VLAN 10, data) | R1 | SW1 | 20 PCs |
-| 192.168.20.0/24 (VLAN 20, voice) | R1 | SW1 | 5 IP phones |
+| 192.168.20.0/24 (VLAN 20, voice) | R1 | SW1 | 4 IP phones |
 | 192.168.30.0/24 | R1 | SW2 | 25 PCs |
 | 192.168.40.0/24 | R3 | SW4 | 25 PCs |
 | 192.168.50.0/24 | R4 | SW5 | 25 PCs |
-| 192.168.60.0/24 | R2 | SW3 | 25 PCs |
+| 192.168.60.0/24 | R2 | SW3 | 25 PCs, 1 IP phone |
 
 ### WAN links
 
@@ -51,16 +51,16 @@ R1 is the hub: it connects to R2, R3 and R4 over point-to-point WAN links, serve
 ## Key technologies
 
 - **VLANs:** separate data (VLAN 10) and voice (VLAN 20) traffic on SW1
-- **DHCP:** address assignment from R1 for its local LANs
+- **DHCP:** each router assigns addresses for its local LANs
 - **Cisco CME:** call control for the IP phones, hosted on R1
 - **OSPF (Area 0):** dynamic routing between all four routers
-- **QoS:** priority queuing for voice on R1's WAN interfaces
+- **QoS:** DSCP trust on SW1 and priority queuing for voice on both ends of every WAN link
 
 ## R1 configuration highlights
 
-Full configurations: [R1](configs/R1.txt), [R2](configs/R2.txt), [R3](configs/R3.txt), [R4](configs/R4.txt)
+Full configurations: [R1](configs/R1.txt), [R2](configs/R2.txt), [R3](configs/R3.txt), [R4](configs/R4.txt), [SW1](configs/SW1.txt)
 
-R2, R3 and R4 each serve one LAN with DHCP and reach the rest of the network through OSPF over a serial link to R1.
+R2, R3 and R4 each serve one LAN with DHCP and reach the rest of the network through OSPF over a serial link to R1. R2's DHCP pool also sends option 150, so a phone on its LAN can register with CME.
 
 ### Inter-VLAN routing (router-on-a-stick)
 
@@ -101,7 +101,27 @@ policy-map QOS_POLICY
   fair-queue
 ```
 
-The policy is applied outbound on R1's three WAN interfaces (`service-policy output QOS_POLICY`). Traffic marked DSCP EF gets a 512 kbps priority queue, enough for about six G.711 calls. All other traffic is fair-queued.
+The same policy is applied outbound (`service-policy output QOS_POLICY`) on both ends of all three WAN links. Traffic marked DSCP EF gets a 512 kbps priority queue, enough for about six G.711 calls. All other traffic is fair-queued.
+
+## SW1 configuration highlights
+
+```
+mls qos
+!
+interface FastEthernet0/1
+ switchport access vlan 10
+ switchport mode access
+ switchport voice vlan 20
+ spanning-tree portfast
+ mls qos trust dscp
+!
+interface GigabitEthernet0/1
+ switchport trunk allowed vlan 10,20
+ switchport mode trunk
+ mls qos trust dscp
+```
+
+The 25 access ports (Fa0/1-24 and Gi0/2) share this setup, so each can take a PC, an IP phone or both. Gi0/1 is the trunk to R1, limited to VLANs 10 and 20. All ports trust DSCP so that voice markings are preserved.
 
 ## Verification
 
@@ -114,13 +134,50 @@ The policy is applied outbound on R1's three WAN interfaces (`service-policy out
 | End-to-end connectivity | Ping between PCs on different LANs |
 | Voice | Place a call between two IP phones |
 
+## Results
+
+`show ephone` on R1 shows all five phones registered:
+
+| Extension | IP address | Location |
+|---|---|---|
+| 1001 | 192.168.20.14 | SW1 |
+| 1002 | 192.168.20.13 | SW1 |
+| 1003 | 192.168.20.15 | SW1 |
+| 1004 | 192.168.20.12 | SW1 |
+| 1005 | 192.168.60.36 | SW3 (R2's LAN) |
+
+### Call across the WAN
+
+Extension 1001 (SW1) called 1005 (R2's LAN), and both phones showed **Connected**.
+
+![Extensions 1001 and 1005 connected](screenshots/wan-call-connected.png)
+
+### QoS counters
+
+`show policy-map interface serial0/0/0` on R1 (excerpt):
+
+```
+Service-policy output: QOS_POLICY
+  Class-map: VOICE (match-all)
+    0 packets, 0 bytes
+    Match: ip dscp ef (46)
+    Queueing
+      Strict Priority
+      Bandwidth 512 (kbps) Burst 12800 (Bytes)
+  Class-map: class-default (match-any)
+    336 packets, 31046 bytes
+```
+
+The policy is active on the WAN link, but the `VOICE` class counted no packets, so priority queuing was not verified in this simulation.
+
 ## Scope and limitations
 
 - Packet Tracer is suited to checking configuration and connectivity. It does not give reliable latency, jitter or packet loss measurements, so those need an emulator such as GNS3, EVE-NG or Cisco Modeling Labs, or physical equipment.
-- All five IP phones are on SW1, so calls between them stay on the local LAN and do not use the WAN priority queue.
-- R2, R3 and R4 have no QoS policy, so traffic from the branches to R1 is not prioritized.
+- Only calls to or from extension 1005 cross the WAN.
+- The WAN `VOICE` class counted no packets during testing, so priority queuing is configured but not verified.
+- SW1 trusts DSCP on every access port, so markings set by PCs are trusted too.
 - CME is limited to five phones and five extensions (`max-ephones`, `max-dn`).
-- All five switches use all 26 ports. Adding endpoints requires another switch, or connecting PCs through the IP phones' PC ports.
+- SW2 to SW5 use all 26 ports, and SW1 has one free. Adding endpoints requires another switch, or connecting PCs through the IP phones' PC ports.
 
 ## How to open
 

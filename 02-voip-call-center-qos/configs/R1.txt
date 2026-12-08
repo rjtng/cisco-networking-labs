@@ -1,13 +1,12 @@
+!
+no service password-encryption
+!
 hostname R1
 !
-ip dhcp pool DATA_POOL
- network 192.168.10.0 255.255.255.0
- default-router 192.168.10.1
- dns-server 8.8.8.8
-ip dhcp pool VOICE_POOL
- network 192.168.20.0 255.255.255.0
- default-router 192.168.20.1
- option 150 ip 192.168.20.1
+ip dhcp excluded-address 192.168.10.1 192.168.10.10
+ip dhcp excluded-address 192.168.20.1 192.168.20.10
+ip dhcp excluded-address 192.168.30.1 192.168.30.10
+!
 ip dhcp pool DATA_VLAN10
  network 192.168.10.0 255.255.255.0
  default-router 192.168.10.1
@@ -63,16 +62,19 @@ interface GigabitEthernet0/2
  shutdown
 !
 interface Serial0/0/0
+ bandwidth 2000
  ip address 10.1.1.1 255.255.255.252
  service-policy output QOS_POLICY
  clock rate 2000000
 !
 interface Serial0/0/1
+ bandwidth 2000
  ip address 10.1.2.1 255.255.255.252
  service-policy output QOS_POLICY
  clock rate 2000000
 !
 interface Serial0/1/0
+ bandwidth 2000
  ip address 10.1.3.1 255.255.255.252
  service-policy output QOS_POLICY
  clock rate 2000000
@@ -80,6 +82,7 @@ interface Serial0/1/0
 interface Serial0/1/1
  no ip address
  clock rate 2000000
+ shutdown
 !
 interface Vlan1
  no ip address
@@ -87,6 +90,9 @@ interface Vlan1
 !
 router ospf 1
  log-adjacency-changes
+ passive-interface GigabitEthernet0/1
+ passive-interface GigabitEthernet0/0.10
+ passive-interface GigabitEthernet0/0.20
  network 192.168.10.0 0.0.0.255 area 0
  network 192.168.20.0 0.0.0.255 area 0
  network 10.1.1.0 0.0.0.3 area 0
