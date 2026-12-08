@@ -6,6 +6,8 @@ no service password-encryption
 !
 hostname R3
 !
+ip dhcp excluded-address 192.168.40.1 192.168.40.10
+!
 ip dhcp pool R3_LAN
  network 192.168.40.0 255.255.255.0
  default-router 192.168.40.1
@@ -17,6 +19,15 @@ no ipv6 cef
 license udi pid CISCO2911/K9 sn FTX15248CH0-
 !
 spanning-tree mode pvst
+!
+class-map match-all VOICE
+ match ip dscp ef
+!
+policy-map QOS_POLICY
+ class VOICE
+  priority 512
+ class class-default
+  fair-queue
 !
 interface GigabitEthernet0/0
  ip address 192.168.40.1 255.255.255.0
@@ -36,7 +47,9 @@ interface GigabitEthernet0/2
  shutdown
 !
 interface Serial0/0/0
+ bandwidth 2000
  ip address 10.1.2.2 255.255.255.252
+ service-policy output QOS_POLICY
 !
 interface Serial0/0/1
  no ip address
@@ -59,6 +72,7 @@ interface Vlan1
 !
 router ospf 1
  log-adjacency-changes
+ passive-interface GigabitEthernet0/0
  network 192.168.40.0 0.0.0.255 area 0
  network 10.1.2.0 0.0.0.3 area 0
 !
