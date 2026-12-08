@@ -1,184 +1,310 @@
-# 02 - VoIP Network Design for a Small Office Call Center
+# 01 - VLAN Configuration, Inter-VLAN Routing & Hardening
 
-A Cisco Packet Tracer design for a small office call center, with data and voice endpoints, a central VoIP gateway running Cisco CallManager Express (CME), OSPF routing and a QoS policy on the WAN.
+Multi-VLAN network built in Cisco Packet Tracer for two departments, **Sales** and **IT**. Both VLANs span two switches and are routed by a redundant pair of routers (router-on-a-stick with HSRP). The network is then hardened with restricted trunks, a non-default native VLAN, a management VLAN with SSH and an access list, port security, shut-down unused ports, DHCP, DHCP snooping and Dynamic ARP Inspection.
 
 ![Network topology](topology.png)
 
 ## Objectives
 
-**General objective:** To design and develop an optimized Cisco-based Voice over Internet Protocol (VoIP) network for a small office call center with approximately 130 employees, in order to improve network performance, enhance call quality, and ensure scalability and reliability of communication.
+- Create VLANs on two switches and assign access ports
+- Configure 802.1Q trunks between the switches and to the routers
+- Configure router subinterfaces for inter-VLAN routing
+- Provide gateway redundancy with HSRP and test a failover
+- Serve addresses to both VLANs with DHCP on the router
+- Secure the network: management VLAN, SSH, access list, port security, unused ports, native VLAN, DHCP snooping and DAI
+- Verify connectivity within and across VLANs
 
-**Specific objectives:**
+## Network Design
 
-1. Design a structured VoIP network architecture using Cisco devices that can efficiently support 130 users, including computers and IP phones.
-2. Implement bandwidth management and traffic prioritization techniques to reduce network congestion during peak usage and system updates.
-3. Configure Quality of Service (QoS) mechanisms to ensure high-quality voice communication with minimal latency, jitter, and packet loss.
-4. Simulate and evaluate the proposed VoIP network design using Cisco Packet Tracer in terms of performance, reliability, and scalability.
-5. Compare the performance of the proposed network design with the existing setup to determine improvements in call quality and overall network efficiency.
+**Devices:** 2x Cisco 1941 routers (R1, R2), 2x Cisco 2960 switches (SW0, SW1), 10x PCs
 
-## Equipment
+| VLAN | Name       | Purpose                                  | Subnet          | Virtual gateway (HSRP) |
+|------|------------|------------------------------------------|-----------------|------------------------|
+| 10   | SALES      | Users (DHCP)                             | 192.168.10.0/24 | 192.168.10.1           |
+| 20   | IT         | Users (DHCP)                             | 192.168.20.0/24 | 192.168.20.1           |
+| 99   | MANAGEMENT | Device management (static addresses)     | 192.168.99.0/24 | 192.168.99.1           |
+| 999  | BLACKHOLE  | Native VLAN and parking for unused ports | none            | none                   |
 
-| Device | Model | Quantity |
-|---|---|---|
-| Router | Cisco 2911 | 4 |
-| Switch | Cisco Catalyst 2960-24TT | 5 |
-| IP phone | Cisco 7960 | 5 |
-| PC | PC-PT | 120 |
+**Device addresses**
 
-## Design
+| Device | VLAN 10       | VLAN 20       | VLAN 99       |
+|--------|---------------|---------------|---------------|
+| R1 (HSRP priority 110, preempt) | 192.168.10.2 | 192.168.20.2 | 192.168.99.4 |
+| R2 (HSRP priority 100, preempt) | 192.168.10.3 | 192.168.20.3 | 192.168.99.5 |
+| SW0    | -             | -             | 192.168.99.2  |
+| SW1    | -             | -             | 192.168.99.3  |
 
-R1 is the hub: it connects to R2, R3 and R4 over point-to-point WAN links, serves two local LANs and acts as the VoIP gateway/CME server. Four IP phones are on SW1. The fifth is on R2's LAN (SW3), with a PC connected through it, and registers with CME across the WAN.
+### Links
 
-### LAN addressing
+| Link                    | Mode           | Allowed VLANs | Native VLAN |
+|-------------------------|----------------|---------------|-------------|
+| R1 Gi0/0 - SW0 Fa0/1    | Trunk (802.1Q) | 10, 20, 99    | 999         |
+| SW0 Fa0/2 - SW1 Fa0/24  | Trunk (802.1Q) | 10, 20, 99    | 999         |
+| R2 Gi0/0 - SW1 Fa0/23   | Trunk (802.1Q) | 10, 20, 99    | 999         |
 
-| Network | Router | Switch | Endpoints |
-|---|---|---|---|
-| 192.168.10.0/24 (VLAN 10, data) | R1 | SW1 | 20 PCs |
-| 192.168.20.0/24 (VLAN 20, voice) | R1 | SW1 | 4 IP phones |
-| 192.168.30.0/24 | R1 | SW2 | 25 PCs |
-| 192.168.40.0/24 | R3 | SW4 | 25 PCs |
-| 192.168.50.0/24 | R4 | SW5 | 25 PCs |
-| 192.168.60.0/24 | R2 | SW3 | 25 PCs, 1 IP phone |
+### Host Placement
 
-### WAN links
+| PC   | Switch / port | VLAN     | DHCP address   |
+|------|---------------|----------|----------------|
+| PC1  | SW0 Fa0/3     | 10 SALES | 192.168.10.10  |
+| PC2  | SW0 Fa0/4     | 10 SALES | 192.168.10.11  |
+| PC3  | SW0 Fa0/5     | 20 IT    | 192.168.20.10  |
+| PC4  | SW0 Fa0/6     | 20 IT    | 192.168.20.11  |
+| PC5  | SW0 Fa0/7     | 20 IT    | 192.168.20.12  |
+| PC6  | SW1 Fa0/1     | 10 SALES | 192.168.10.12  |
+| PC7  | SW1 Fa0/2     | 10 SALES | 192.168.10.13  |
+| PC8  | SW1 Fa0/3     | 10 SALES | 192.168.10.14  |
+| PC9  | SW1 Fa0/4     | 20 IT    | 192.168.20.13  |
+| PC10 | SW1 Fa0/5     | 20 IT    | 192.168.20.14  |
 
-| Link | Network | R1 interface | R1 address | Branch address (Serial0/0/0) |
-|---|---|---|---|---|
-| R1 - R2 | 10.1.1.0/30 | Serial0/0/0 | 10.1.1.1 | 10.1.1.2 |
-| R1 - R3 | 10.1.2.0/30 | Serial0/0/1 | 10.1.2.1 | 10.1.2.2 |
-| R1 - R4 | 10.1.3.0/30 | Serial0/1/0 | 10.1.3.1 | 10.1.3.2 |
+R1 is the DHCP server. Addresses .1 to .9 of each user subnet are excluded so they stay free for the virtual gateway and the router addresses.
 
-## Key technologies
+## Hardening Summary
 
-- **VLANs:** separate data (VLAN 10) and voice (VLAN 20) traffic on SW1
-- **DHCP:** each router assigns addresses for its local LANs
-- **Cisco CME:** call control for the IP phones, hosted on R1
-- **OSPF (Area 0):** dynamic routing between all four routers
-- **QoS:** DSCP trust on SW1 and priority queuing for voice on both ends of every WAN link
+| Improvement | What was done |
+|-------------|---------------|
+| Restricted trunks | `switchport trunk allowed vlan 10,20,99` on every trunk port |
+| Native VLAN | Changed from VLAN 1 to unused VLAN 999 on every trunk; routers use `encapsulation dot1Q 999 native` |
+| Unused ports | Shut down and moved to VLAN 999 (SW0 Fa0/8-24, Gi0/1-2; SW1 Fa0/6-22, Gi0/1-2) |
+| Port security | Access ports limited to 1 sticky MAC address, violation action `shutdown` (SW0 Fa0/3-7, SW1 Fa0/1-5) |
+| Management VLAN and SSH | VLAN 99 with an SVI on each switch, SSH version 2 with local users, `transport input ssh` on the VTY lines |
+| Management access list | Only the IT subnet can reach VLAN 99 (SSH and ping), and only IT and management hosts can open VTY sessions on the routers |
+| Gateway redundancy | HSRP on all three router subinterface pairs, with preempt so R1 takes over again after recovery |
+| DHCP | R1 serves pools `SALES` and `IT` instead of static PC addressing |
+| DHCP snooping and DAI | Enabled on VLANs 10 and 20; uplinks and router ports are trusted, access ports are rate limited |
 
-## R1 configuration highlights
+The credentials in the configs are throwaway lab values for a simulator, and secrets are stored hashed.
 
-Full configurations: [R1](configs/R1.txt), [R2](configs/R2.txt), [R3](configs/R3.txt), [R4](configs/R4.txt), [SW1](configs/SW1.txt)
+## Key Configuration
 
-R2, R3 and R4 each serve one LAN with DHCP and reach the rest of the network through OSPF over a serial link to R1. R2's DHCP pool also sends option 150, so a phone on its LAN can register with CME.
+Full running configs are in [`configs/`](configs/).
 
-### Inter-VLAN routing (router-on-a-stick)
+**R1** (router-on-a-stick, HSRP, ACL, DHCP). R2 mirrors it with the addresses from the table above and the default priority:
 
 ```
 interface GigabitEthernet0/0.10
  encapsulation dot1Q 10
- ip address 192.168.10.1 255.255.255.0
-!
+ ip address 192.168.10.2 255.255.255.0
+ standby 10 ip 192.168.10.1
+ standby 10 priority 110
+ standby 10 preempt
 interface GigabitEthernet0/0.20
  encapsulation dot1Q 20
- ip address 192.168.20.1 255.255.255.0
-```
-
-R1 also provides DHCP for 192.168.10.0, 192.168.20.0 and 192.168.30.0. The voice pool uses option 150 to point the phones to CME at 192.168.20.1.
-
-### Call control (CME)
-
-```
-telephony-service
- max-ephones 5
- max-dn 5
- ip source-address 192.168.20.1 port 2000
- auto assign 1 to 5
-```
-
-The five phones use extensions 1001 to 1005.
-
-### Quality of Service
-
-```
-class-map match-all VOICE
- match ip dscp ef
+ ip address 192.168.20.2 255.255.255.0
+ standby 20 ip 192.168.20.1
+ standby 20 priority 110
+ standby 20 preempt
+interface GigabitEthernet0/0.99
+ encapsulation dot1Q 99
+ ip address 192.168.99.4 255.255.255.0
+ ip access-group MGMT-ACCESS out
+ standby 99 ip 192.168.99.1
+ standby 99 priority 110
+ standby 99 preempt
+interface GigabitEthernet0/0.999
+ encapsulation dot1Q 999 native
 !
-policy-map QOS_POLICY
- class VOICE
-  priority 512
- class class-default
-  fair-queue
+ip access-list extended MGMT-ACCESS
+ permit tcp 192.168.20.0 0.0.0.255 192.168.99.0 0.0.0.255 eq 22
+ permit icmp 192.168.20.0 0.0.0.255 192.168.99.0 0.0.0.255
+ deny ip any any
+ip access-list standard VTY-ACCESS
+ permit 192.168.20.0 0.0.0.255
+ permit 192.168.99.0 0.0.0.255
+!
+ip dhcp excluded-address 192.168.10.1 192.168.10.9
+ip dhcp excluded-address 192.168.20.1 192.168.20.9
+ip dhcp pool SALES
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ip dhcp pool IT
+ network 192.168.20.0 255.255.255.0
+ default-router 192.168.20.1
+!
+ip ssh version 2
+line vty 0 4
+ access-class VTY-ACCESS in
+ login local
+ transport input ssh
 ```
 
-The same policy is applied outbound (`service-policy output QOS_POLICY`) on both ends of all three WAN links. Traffic marked DSCP EF gets a 512 kbps priority queue, enough for about six G.711 calls. All other traffic is fair-queued.
-
-## SW1 configuration highlights
+**SW0** (VLANs, trunks, management, port security, unused ports, snooping and DAI). SW1 follows the same pattern with its own ports and the address `192.168.99.3`:
 
 ```
-mls qos
+vlan 99
+ name MANAGEMENT
+vlan 999
+ name BLACKHOLE
 !
-interface FastEthernet0/1
- switchport access vlan 10
- switchport mode access
- switchport voice vlan 20
- spanning-tree portfast
- mls qos trust dscp
-!
-interface GigabitEthernet0/1
- switchport trunk allowed vlan 10,20
+interface range FastEthernet0/1 - 2
+ switchport trunk allowed vlan 10,20,99
+ switchport trunk native vlan 999
  switchport mode trunk
- mls qos trust dscp
+ ip dhcp snooping trust
+ ip arp inspection trust
+!
+interface range FastEthernet0/3 - 7
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ ip dhcp snooping limit rate 15
+!
+interface range FastEthernet0/8 - 24
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+!
+ip dhcp snooping
+ip dhcp snooping vlan 10,20
+no ip dhcp snooping information option
+ip arp inspection vlan 10,20
+!
+interface Vlan99
+ ip address 192.168.99.2 255.255.255.0
+ip default-gateway 192.168.99.1
 ```
 
-The 25 access ports (Fa0/1-24 and Gi0/2) share this setup, so each can take a PC, an IP phone or both. Gi0/1 is the trunk to R1, limited to VLANs 10 and 20. All ports trust DSCP so that voice markings are preserved.
+VLAN definitions are stored in `vlan.dat`, so they do not appear in `show running-config`.
 
 ## Verification
 
-| Check | Command or test |
-|---|---|
-| VLANs and trunk on SW1 | `show vlan brief`, `show interfaces trunk` |
-| OSPF neighbors and routes | `show ip ospf neighbor`, `show ip route ospf` |
-| Phone registration on R1 | `show ephone` |
-| QoS policy on WAN interfaces | `show policy-map interface` |
-| End-to-end connectivity | Ping between PCs on different LANs |
-| Voice | Place a call between two IP phones |
+Ping tests between PCs in different VLANs, including across switches:
 
-## Results
+| Source (VLAN, switch) | Destination (VLAN, switch) | Result     |
+|-----------------------|----------------------------|------------|
+| PC1 (10, SW0)         | PC10 (20, SW1)             | Successful |
+| PC2 (10, SW0)         | PC9 (20, SW1)              | Successful |
+| PC8 (10, SW1)         | PC3 (20, SW0)              | Successful |
 
-`show ephone` on R1 shows all five phones registered:
+**Management access:** PC3 (IT) pinged SW0 at 192.168.99.2 with 0% loss and logged in over SSH with `ssh -l admin 192.168.99.2`. The match counters on `MGMT-ACCESS` rose on the SSH and ICMP permit lines.
 
-| Extension | IP address | Location |
-|---|---|---|
-| 1001 | 192.168.20.14 | SW1 |
-| 1002 | 192.168.20.13 | SW1 |
-| 1003 | 192.168.20.15 | SW1 |
-| 1004 | 192.168.20.12 | SW1 |
-| 1005 | 192.168.60.36 | SW3 (R2's LAN) |
+**HSRP failover:** a continuous ping from PC6 to PC10 (`ping -t 192.168.20.14`) lost one packet when R1's uplink was shut down, then resumed through R2. R2 changed from Standby to Active for groups 10, 20 and 99.
 
-### Call across the WAN
-
-Extension 1001 (SW1) called 1005 (R2's LAN), and both phones showed **Connected**.
-
-![Extensions 1001 and 1005 connected](screenshots/wan-call-connected.png)
-
-### QoS counters
-
-`show policy-map interface serial0/0/0` on R1 (excerpt):
+<details>
+<summary><code>show interfaces trunk</code> on SW0</summary>
 
 ```
-Service-policy output: QOS_POLICY
-  Class-map: VOICE (match-all)
-    0 packets, 0 bytes
-    Match: ip dscp ef (46)
-    Queueing
-      Strict Priority
-      Bandwidth 512 (kbps) Burst 12800 (Bytes)
-  Class-map: class-default (match-any)
-    336 packets, 31046 bytes
+Port        Mode         Encapsulation  Status        Native vlan
+Fa0/1       on           802.1q         trunking      999
+Fa0/2       on           802.1q         trunking      999
+
+Port        Vlans allowed on trunk
+Fa0/1       10,20,99
+Fa0/2       10,20,99
+
+Port        Vlans allowed and active in management domain
+Fa0/1       10,20,99
+Fa0/2       10,20,99
 ```
+</details>
 
-The policy is active on the WAN link, but the `VOICE` class counted no packets, so priority queuing was not verified in this simulation.
+<details>
+<summary><code>show port-security</code> on SW0</summary>
 
-## Scope and limitations
+```
+Secure Port MaxSecureAddr CurrentAddr SecurityViolation Security Action
+               (Count)       (Count)        (Count)
+--------------------------------------------------------------------
+        Fa0/3        1          1                 0         Shutdown
+        Fa0/4        1          1                 0         Shutdown
+        Fa0/5        1          1                 0         Shutdown
+        Fa0/6        1          1                 0         Shutdown
+        Fa0/7        1          1                 0         Shutdown
+```
+</details>
 
-- Packet Tracer is suited to checking configuration and connectivity. It does not give reliable latency, jitter or packet loss measurements, so those need an emulator such as GNS3, EVE-NG or Cisco Modeling Labs, or physical equipment.
-- Only calls to or from extension 1005 cross the WAN.
-- The WAN `VOICE` class counted no packets during testing, so priority queuing is configured but not verified.
-- SW1 trusts DSCP on every access port, so markings set by PCs are trusted too.
-- CME is limited to five phones and five extensions (`max-ephones`, `max-dn`).
-- SW2 to SW5 use all 26 ports, and SW1 has one free. Adding endpoints requires another switch, or connecting PCs through the IP phones' PC ports.
+<details>
+<summary><code>show standby brief</code> on R1 (normal operation)</summary>
 
-## How to open
+```
+Interface   Grp  Pri P State   Active          Standby         Virtual IP
+Gig         10   110 P Active  local           192.168.10.3    192.168.10.1
+Gig         20   110 P Active  local           192.168.20.3    192.168.20.1
+Gig         99   110 P Active  local           192.168.99.5    192.168.99.1
+```
+</details>
 
-Download the `.pkt` file in this folder and open it in Cisco Packet Tracer.
+<details>
+<summary><code>show standby brief</code> on R2 (after R1's uplink was shut down)</summary>
+
+```
+Interface   Grp  Pri P State   Active          Standby         Virtual IP
+Gig         10   100 P Active  local           unknown         192.168.10.1
+Gig         20   100 P Active  local           unknown         192.168.20.1
+Gig         99   100 P Active  local           unknown         192.168.99.1
+```
+</details>
+
+<details>
+<summary><code>show access-lists</code> on R1</summary>
+
+```
+Extended IP access list MGMT-ACCESS
+    10 permit tcp 192.168.20.0 0.0.0.255 192.168.99.0 0.0.0.255 eq 22 (95 match(es))
+    20 permit icmp 192.168.20.0 0.0.0.255 192.168.99.0 0.0.0.255 (4 match(es))
+    30 deny ip any any
+Standard IP access list VTY-ACCESS
+    10 permit 192.168.20.0 0.0.0.255
+    20 permit 192.168.99.0 0.0.0.255
+```
+</details>
+
+<details>
+<summary><code>show ip dhcp binding</code> on R1</summary>
+
+```
+IP address       Client-ID/              Lease expiration        Type
+                 Hardware address
+192.168.10.10    0005.5E94.5602           --                     Automatic
+192.168.10.11    0001.966C.93C4           --                     Automatic
+192.168.10.12    0004.9A68.0B7B           --                     Automatic
+192.168.10.13    00E0.B080.D0B2           --                     Automatic
+192.168.10.14    00E0.8F98.DB60           --                     Automatic
+192.168.20.10    000A.41A5.9B8A           --                     Automatic
+192.168.20.11    0002.17D7.CD40           --                     Automatic
+192.168.20.12    00E0.8F45.531C           --                     Automatic
+192.168.20.13    0060.3E78.AD4C           --                     Automatic
+192.168.20.14    0001.C9A5.EAEA           --                     Automatic
+```
+</details>
+
+<details>
+<summary><code>show ip dhcp snooping binding</code> on SW1</summary>
+
+```
+MacAddress          IpAddress        Lease(sec)  Type           VLAN  Interface
+------------------  ---------------  ----------  -------------  ----  -----------------
+00:04:9A:68:0B:7B   192.168.10.12    0           dhcp-snooping  10    FastEthernet0/1
+00:E0:B0:80:D0:B2   192.168.10.13    0           dhcp-snooping  10    FastEthernet0/2
+00:E0:8F:98:DB:60   192.168.10.14    0           dhcp-snooping  10    FastEthernet0/3
+00:60:3E:78:AD:4C   192.168.20.13    0           dhcp-snooping  20    FastEthernet0/4
+00:01:C9:A5:EA:EA   192.168.20.14    0           dhcp-snooping  20    FastEthernet0/5
+Total number of bindings: 5
+```
+</details>
+
+## What I Learned
+
+- Hosts in different VLANs cannot talk directly. Traffic has to pass through a Layer 3 device, and each router subinterface acts as the gateway for its VLAN.
+- Hosts in the same VLAN on different switches only communicate if the trunk between the switches allows that VLAN.
+- Changing the native VLAN has to match on both ends of every trunk, including a `native` subinterface on each router.
+- HSRP gives hosts one virtual gateway address, so a router failure causes only a brief interruption and the PC settings never change.
+- An outbound ACL on the management subinterface filters traffic routed into VLAN 99, but not traffic to the router itself, so the routers also need an `access-class` on their VTY lines.
+- Dynamic ARP Inspection depends on the DHCP snooping binding table. Hosts must renew their addresses after snooping is enabled, or their ARP is dropped.
+- Port security, shutting down unused ports and restricting trunks all reduce the attack surface of a switch.
+
+## Limitations and Further Improvements
+
+- DHCP runs only on R1. Hosts keep their addresses and gateway if R1 fails, but new leases are not issued until it returns. Splitting the scope across R1 and R2 would remove this.
+- Enable the optional DAI checks (`ip arp inspection validate src-mac dst-mac ip`)
+- Add HSRP interface tracking so a router lowers its priority when its uplink fails
+
+## Files
+
+| File | Description |
+|------|-------------|
+| `vlan-inter-vlan-routing.pkt` | Packet Tracer project (open with Cisco Packet Tracer) |
+| `topology.png` | Network topology |
+| `configs/` | Running configs for R1, R2, SW0 and SW1 |
+| `screenshots/` | Supporting screenshots |
