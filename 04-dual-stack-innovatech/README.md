@@ -116,16 +116,20 @@ R1 has no DHCP pool, so the PCs and the server use static addresses inside their
 
 ## Security measures without ACLs
 
-No ACLs are configured. The segmentation and device-level measures below are all in the saved configurations.
+The measures in this table do not use ACLs, and all of them are in the saved configurations. The one ACL in the network is an extra control that limits who can open an SSH session to R1, described below the table.
 
 | Measure | Where | What it does |
 |---|---|---|
 | VLAN segmentation | SW-Core access ports, R1 `Gi0/1.10` - `Gi0/1.40` | Separates each department's broadcast domain, so traffic between departments must pass through R1 |
-| Port security (sticky MAC) | SW-Core `Fa0/1` - `Fa0/5` (Sales) | Learns the MAC address of the connected PC and, with the default settings, allows one MAC per port and shuts the port if a different device is plugged in |
-| Unused ports shut down | SW-Core `Fa0/21` - `Fa0/24`, R1 `Gi0/2`, ISP `Gi0/1` - `Gi0/2` | Stops a rogue device from connecting to a spare port |
-| Enable secret and password encryption | R1 | Protects privileged mode with a hashed secret and keeps other stored passwords from showing in clear text |
-| Login banner | R1 | Warns that access is for authorized users only |
-| Management in its own VLAN | SW-Core `Vlan30`, VLAN 1 interfaces shut down | Keeps the switch's management address inside the Management segment and takes the default VLAN out of use |
+| Port security (sticky MAC) | SW-Core `Fa0/1` - `Fa0/20` (all access ports) | Learns the MAC address of the connected device and, with the default settings, allows one MAC per port and shuts the port if a different device is plugged in |
+| Unused ports shut down | SW-Core `Fa0/21` - `Fa0/24` and `Gi0/2`, R1 `Gi0/2`, ISP `Gi0/1` - `Gi0/2` | Stops a rogue device from connecting to a spare port |
+| Enable secret and hashed local account | R1 and SW-Core | Protects privileged mode and the `admin` login with hashed secrets. R1 also has `service password-encryption` |
+| SSH-only remote access | R1 and SW-Core | SSH version 2 with a local login on the VTY lines and the console, Telnet refused, and idle sessions closed after 5 minutes |
+| Trunk limited to the department VLANs | SW-Core `Gi0/1` | Allows only VLANs 10, 20, 30 and 40 on the link to R1 |
+| Login banner | R1 | Warns that access is for authorized users only, and is shown when logging in over SSH |
+| Management in its own VLAN | SW-Core `Vlan30`, VLAN 1 interfaces shut down | Keeps the switch's management address inside the Management segment and takes the default VLAN out of use. The switch has no default gateway, so it can only be reached from VLAN 30 |
+
+The ACL `MGMT-ONLY` is applied to R1's VTY lines and permits only the Management subnet (192.168.10.96/28), so SSH to R1 from the Sales, IT or Servers segments is refused. It covers IPv4 only.
 
 ## QoS for VoIP
 
@@ -175,6 +179,28 @@ banner motd ^C WARNING: Authorized Access Only. Innovatech Solutions. ^C
 ipv6 unicast-routing
 ```
 
+### R1: remote access (SW-Core uses the same lines, without the ACL)
+
+```
+ip domain-name innovatech.local
+username admin secret <your-password>
+ip ssh version 2
+!
+ip access-list standard MGMT-ONLY
+ permit 192.168.10.96 0.0.0.15
+!
+line con 0
+ login local
+!
+line vty 0 4
+ access-class MGMT-ONLY in
+ exec-timeout 5 0
+ login local
+ transport input ssh
+```
+
+The SSH key is created once with `crypto key generate rsa`, which does not appear in the saved configuration.
+
 ### R1: interfaces (ISP link and the Sales subinterface shown)
 
 ```
@@ -221,6 +247,7 @@ interface FastEthernet0/1
 !
 interface GigabitEthernet0/1
  description Link to R1-Innovatech
+ switchport trunk allowed vlan 10,20,30,40
  switchport mode trunk
 !
 interface Vlan30
@@ -268,12 +295,29 @@ R1's own checks show every interface up with its IPv6 address, successful pings 
 
 ![R1 IPv6 interfaces, pings and neighbors](screenshots/r1-ipv6-checks.png)
 
+### Remote access
+
+From the Management PC, `ssh -l admin 192.168.10.98` reaches SW-Core, and `ssh -l admin 192.168.10.97` reaches R1, which shows its login banner.
+
+![SSH from the Management PC to SW-Core and R1](screenshots/ssh-management-pc.png)
+
+R1 accepts SSH only from the Management subnet. The Management PC logs in to R1, and the Sales PC is refused when it tries R1's Sales gateway address (`ssh -l admin 192.168.10.1`):
+
+![SSH to R1 from the Management PC is accepted, and from the Sales PC is refused](screenshots/ssh-access-control.png)
+
+### Port security
+
+All 20 access ports are secured with a limit of one MAC address and the shutdown action. Fa0/1 has already learned the Sales PC's MAC address.
+
+![show port-security on SW-Core](screenshots/port-security.png)
+
 ## Scope and limitations
 
-- Port security covers only the Sales ports, and the switch has no enable secret, console or VTY passwords, or SSH. A production network would apply all of these to every device.
-- The trunk carries all VLANs on the default native VLAN, and the unused port `Gi0/2` on SW-Core is not shut down.
+- The enable secret and the `admin` account share one lab password on both devices. A production network would use separate credentials, ideally with central authentication.
+- The SSH access list is IPv4 only. Restricting SSH over IPv6 would need a matching IPv6 access list on the VTY lines.
+- The trunk to R1 uses the default native VLAN (VLAN 1).
 - There is a single router and a single ISP link, so either one failing cuts the whole site off from the Internet.
 
 ## How to open
 
-Open `innovatech-dual-stack.pkt` in Cisco Packet Tracer. R1's enable secret is not published in this repository.
+Open `innovatech-dual-stack.pkt` in Cisco Packet Tracer. The enable secret and the `admin` password are not published in this repository.

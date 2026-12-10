@@ -6,7 +6,13 @@ no service password-encryption
 !
 hostname SW-Core
 !
+! enable secret <hash removed before publishing>
+!
+ip ssh version 2
 no ip domain-lookup
+ip domain-name innovatech.local
+!
+! username admin secret <hash removed before publishing>
 !
 spanning-tree mode pvst
 spanning-tree extend system-id
@@ -51,76 +57,106 @@ interface FastEthernet0/6
  description Connects to IT PCs
  switchport access vlan 20
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/7
  description Connects to IT PCs
  switchport access vlan 20
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/8
  description Connects to IT PCs
  switchport access vlan 20
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/9
  description Connects to IT PCs
  switchport access vlan 20
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/10
  description Connects to IT PCs
  switchport access vlan 20
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/11
  description Connects to Mgmt PCs
  switchport access vlan 30
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/12
  description Connects to Mgmt PCs
  switchport access vlan 30
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/13
  description Connects to Mgmt PCs
  switchport access vlan 30
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/14
  description Connects to Mgmt PCs
  switchport access vlan 30
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/15
  description Connects to Mgmt PCs
  switchport access vlan 30
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/16
  description Connects to Servers
  switchport access vlan 40
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/17
  description Connects to Servers
  switchport access vlan 40
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/18
  description Connects to Servers
  switchport access vlan 40
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/19
  description Connects to Servers
  switchport access vlan 40
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/20
  description Connects to Servers
  switchport access vlan 40
  switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
 !
 interface FastEthernet0/21
  description Unused Ports
@@ -140,9 +176,11 @@ interface FastEthernet0/24
 !
 interface GigabitEthernet0/1
  description Link to R1-Innovatech
+ switchport trunk allowed vlan 10,20,30,40
  switchport mode trunk
 !
 interface GigabitEthernet0/2
+ shutdown
 !
 interface Vlan1
  no ip address
@@ -153,10 +191,15 @@ interface Vlan30
  ip address 192.168.10.98 255.255.255.240
 !
 line con 0
+ login local
 !
 line vty 0 4
- login
+ exec-timeout 5 0
+ login local
+ transport input ssh
 line vty 5 15
- login
+ exec-timeout 5 0
+ login local
+ transport input ssh
 !
 end
