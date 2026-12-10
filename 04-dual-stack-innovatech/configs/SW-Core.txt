@@ -1,0 +1,162 @@
+!
+version 15.0
+no service timestamps log datetime msec
+no service timestamps debug datetime msec
+no service password-encryption
+!
+hostname SW-Core
+!
+no ip domain-lookup
+!
+spanning-tree mode pvst
+spanning-tree extend system-id
+!
+interface FastEthernet0/1
+ description Connects to Sales PCs
+ switchport access vlan 10
+ switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
+ switchport port-security mac-address sticky 0002.16B9.BACD
+!
+interface FastEthernet0/2
+ description Connects to Sales PCs
+ switchport access vlan 10
+ switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
+!
+interface FastEthernet0/3
+ description Connects to Sales PCs
+ switchport access vlan 10
+ switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
+!
+interface FastEthernet0/4
+ description Connects to Sales PCs
+ switchport access vlan 10
+ switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
+!
+interface FastEthernet0/5
+ description Connects to Sales PCs
+ switchport access vlan 10
+ switchport mode access
+ switchport port-security
+ switchport port-security mac-address sticky
+!
+interface FastEthernet0/6
+ description Connects to IT PCs
+ switchport access vlan 20
+ switchport mode access
+!
+interface FastEthernet0/7
+ description Connects to IT PCs
+ switchport access vlan 20
+ switchport mode access
+!
+interface FastEthernet0/8
+ description Connects to IT PCs
+ switchport access vlan 20
+ switchport mode access
+!
+interface FastEthernet0/9
+ description Connects to IT PCs
+ switchport access vlan 20
+ switchport mode access
+!
+interface FastEthernet0/10
+ description Connects to IT PCs
+ switchport access vlan 20
+ switchport mode access
+!
+interface FastEthernet0/11
+ description Connects to Mgmt PCs
+ switchport access vlan 30
+ switchport mode access
+!
+interface FastEthernet0/12
+ description Connects to Mgmt PCs
+ switchport access vlan 30
+ switchport mode access
+!
+interface FastEthernet0/13
+ description Connects to Mgmt PCs
+ switchport access vlan 30
+ switchport mode access
+!
+interface FastEthernet0/14
+ description Connects to Mgmt PCs
+ switchport access vlan 30
+ switchport mode access
+!
+interface FastEthernet0/15
+ description Connects to Mgmt PCs
+ switchport access vlan 30
+ switchport mode access
+!
+interface FastEthernet0/16
+ description Connects to Servers
+ switchport access vlan 40
+ switchport mode access
+!
+interface FastEthernet0/17
+ description Connects to Servers
+ switchport access vlan 40
+ switchport mode access
+!
+interface FastEthernet0/18
+ description Connects to Servers
+ switchport access vlan 40
+ switchport mode access
+!
+interface FastEthernet0/19
+ description Connects to Servers
+ switchport access vlan 40
+ switchport mode access
+!
+interface FastEthernet0/20
+ description Connects to Servers
+ switchport access vlan 40
+ switchport mode access
+!
+interface FastEthernet0/21
+ description Unused Ports
+ shutdown
+!
+interface FastEthernet0/22
+ description Unused Ports
+ shutdown
+!
+interface FastEthernet0/23
+ description Unused Ports
+ shutdown
+!
+interface FastEthernet0/24
+ description Unused Ports
+ shutdown
+!
+interface GigabitEthernet0/1
+ description Link to R1-Innovatech
+ switchport mode trunk
+!
+interface GigabitEthernet0/2
+!
+interface Vlan1
+ no ip address
+ shutdown
+!
+interface Vlan30
+ description Management IP
+ ip address 192.168.10.98 255.255.255.240
+!
+line con 0
+!
+line vty 0 4
+ login
+line vty 5 15
+ login
+!
+end
