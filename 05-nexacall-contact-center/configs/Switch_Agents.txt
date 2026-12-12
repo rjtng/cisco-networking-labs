@@ -1,0 +1,25 @@
+! Switch_Agents (Cisco 2960-24TT) - 1st floor Call Center Agents access switch
+! Fa0/1 = trunk uplink to CoreSwitch. Fa0/2 - Fa0/24 = phones and the access point.
+! Each phone is tagged into voice VLAN 50; the PC plugged into the phone stays in VLAN 30.
+! Paste in privileged EXEC mode.
+enable
+configure terminal
+hostname Switch_Agents
+!
+! (show running-config does not list VLANs; check with: show vlan brief)
+vlan 30
+ name AGENTS_1ST_FLOOR
+vlan 50
+ name VOICE
+!
+interface FastEthernet0/1
+ switchport mode trunk
+!
+interface range FastEthernet0/2 - 24
+ switchport mode access
+ switchport access vlan 30
+ switchport voice vlan 50
+ spanning-tree portfast
+!
+end
+write memory

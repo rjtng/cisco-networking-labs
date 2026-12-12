@@ -1,0 +1,25 @@
+! Switch_Admin (Cisco 2960-24TT) - 2nd floor Admin Office access switch
+! Fa0/1 = trunk uplink to CoreSwitch. Fa0/2 - Fa0/24 = phones and the access point.
+! Each phone is tagged into voice VLAN 50; the PC plugged into the phone stays in VLAN 20.
+! Paste in privileged EXEC mode.
+enable
+configure terminal
+hostname Switch_Admin
+!
+! (show running-config does not list VLANs; check with: show vlan brief)
+vlan 20
+ name ADMIN_2ND_FLOOR
+vlan 50
+ name VOICE
+!
+interface FastEthernet0/1
+ switchport mode trunk
+!
+interface range FastEthernet0/2 - 24
+ switchport mode access
+ switchport access vlan 20
+ switchport voice vlan 50
+ spanning-tree portfast
+!
+end
+write memory
