@@ -1,0 +1,168 @@
+! Router5 (Cisco 2811) - building router: inter-VLAN routing (router-on-a-stick),
+! DHCP for every floor and for the phones, and the phone system (Cisco CME).
+! Fa0/0 = link to Router1 (10.0.0.0/30), Fa0/1 = 802.1Q trunk to CoreSwitch Fa0/1
+! Paste in privileged EXEC mode.
+enable
+configure terminal
+hostname Router5
+!
+! ---- DHCP: the first 20 addresses of each subnet are never handed out ----
+! (.1 is the router; .2 - .20 are kept for switches, printers and other fixed devices)
+ip dhcp excluded-address 192.168.10.1 192.168.10.20
+ip dhcp excluded-address 192.168.20.1 192.168.20.20
+ip dhcp excluded-address 192.168.30.1 192.168.30.20
+ip dhcp excluded-address 192.168.50.1 192.168.50.20
+!
+ip dhcp pool IT_POOL
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ dns-server 8.8.8.8
+ip dhcp pool ADMIN_POOL
+ network 192.168.20.0 255.255.255.0
+ default-router 192.168.20.1
+ dns-server 8.8.8.8
+ip dhcp pool AGENT_POOL
+ network 192.168.30.0 255.255.255.0
+ default-router 192.168.30.1
+ dns-server 8.8.8.8
+ip dhcp pool VOICE_POOL
+ network 192.168.50.0 255.255.255.0
+ default-router 192.168.50.1
+ option 150 ip 192.168.50.1
+!
+! ---- Interfaces ----
+interface FastEthernet0/0
+ ip address 10.0.0.2 255.255.255.252
+ no shutdown
+!
+interface FastEthernet0/1
+ no ip address
+ no shutdown
+!
+interface FastEthernet0/1.10
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+!
+interface FastEthernet0/1.20
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+!
+interface FastEthernet0/1.30
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.255.0
+!
+interface FastEthernet0/1.50
+ encapsulation dot1Q 50
+ ip address 192.168.50.1 255.255.255.0
+!
+! ---- Routing ----
+router eigrp 1
+ network 10.0.0.0 0.0.0.3
+ network 192.168.10.0
+ network 192.168.20.0
+ network 192.168.30.0
+ network 192.168.50.0
+!
+ip route 0.0.0.0 0.0.0.0 10.0.0.1
+!
+! ---- Phone system (Cisco CME) ----
+! Phones register to the voice subnet address 192.168.50.1 (DHCP option 150 points there).
+telephony-service
+ max-ephones 18
+ max-dn 18
+ ip source-address 192.168.50.1 port 2000
+ auto assign 4 to 18
+!
+! 3rd floor - IT Department (18xx)
+ephone-dn 1
+ number 1865
+ephone-dn 2
+ number 1890
+! 2nd floor - Admin Office (22xx)
+ephone-dn 3
+ number 2278
+ephone-dn 4
+ number 2221
+ephone-dn 5
+ number 2256
+ephone-dn 6
+ number 2298
+! 1st floor - Call Center Agents (17xx)
+ephone-dn 7
+ number 1767
+ephone-dn 8
+ number 1764
+ephone-dn 9
+ number 1712
+ephone-dn 10
+ number 1734
+ephone-dn 11
+ number 1790
+ephone-dn 12
+ number 1783
+!
+! Each phone is tied to its MAC address, so it always gets its own floor's number.
+! (These MACs belong to the phones in this .pkt; a rebuilt phone has a different MAC.)
+ephone 1
+ device-security-mode none
+ mac-address 00D0.D30A.1304
+ type 7960
+ button 1:1
+ephone 2
+ device-security-mode none
+ mac-address 0040.0BCE.67D7
+ type 7960
+ button 1:2
+ephone 3
+ device-security-mode none
+ mac-address 000A.F374.96E9
+ type 7960
+ button 1:3
+ephone 4
+ device-security-mode none
+ mac-address 0060.5CA8.1AA4
+ type 7960
+ button 1:4
+ephone 5
+ device-security-mode none
+ mac-address 000D.BDD8.5A12
+ type 7960
+ button 1:5
+ephone 6
+ device-security-mode none
+ mac-address 0090.2B0E.5784
+ type 7960
+ button 1:6
+ephone 7
+ device-security-mode none
+ mac-address 000A.F325.4108
+ type 7960
+ button 1:7
+ephone 8
+ device-security-mode none
+ mac-address 0001.434C.2B9C
+ type 7960
+ button 1:8
+ephone 9
+ device-security-mode none
+ mac-address 00D0.D3B8.5C8B
+ type 7960
+ button 1:9
+ephone 10
+ device-security-mode none
+ mac-address 00E0.F9E8.486E
+ type 7960
+ button 1:10
+ephone 11
+ device-security-mode none
+ mac-address 0003.E436.06D9
+ type 7960
+ button 1:11
+ephone 12
+ device-security-mode none
+ mac-address 0001.63B6.8D98
+ type 7960
+ button 1:12
+!
+end
+write memory

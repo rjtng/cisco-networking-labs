@@ -1,0 +1,21 @@
+! Router1 (Cisco 2811) - server-room router
+! Fa0/0 = link to Router5 (10.0.0.0/30), Fa0/1 = server LAN (8.8.8.0/24)
+! Paste in privileged EXEC mode.
+enable
+configure terminal
+hostname Router1
+!
+interface FastEthernet0/0
+ ip address 10.0.0.1 255.255.255.252
+ no shutdown
+!
+interface FastEthernet0/1
+ ip address 8.8.8.1 255.255.255.0
+ no shutdown
+!
+router eigrp 1
+ network 10.0.0.0 0.0.0.3
+ network 8.8.8.0 0.0.0.255
+!
+end
+write memory
